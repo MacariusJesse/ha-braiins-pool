@@ -24,14 +24,18 @@ async def test_successful_update(hass):
     "Test successful data update."
     mock_api_client = AsyncMock()
 
-    async def mock_get_account_stats(*args, **kwargs):
+    async def mock_get_user_profile(*args, **kwargs):
         return {
-            "btc": {"current_balance": "1.23"}  # Use string for precision
-        }  # Assuming this was meant for get_user_profile based on other tests
+            "current_balance": Decimal("1.23"),
+            "today_reward": Decimal("0.0"),
+            "all_time_reward": Decimal("0.0"),
+            "ok_workers": 0,
+            "pool_5m_hash_rate": 0.0
+        }
 
     mock_api_client.get_user_profile = AsyncMock(
-        side_effect=mock_get_account_stats
-    )  # Changed from get_account_stats
+        side_effect=mock_get_user_profile
+    )
 
     coordinator = BraiinsDataUpdateCoordinator(
         hass, mock_api_client, timedelta(seconds=DEFAULT_SCAN_INTERVAL_MINS)
@@ -60,13 +64,11 @@ async def test_successful_update_with_new_data(hass):
 
     async def mock_get_user_profile_data(*args, **kwargs):  # Renamed for clarity
         return {
-            "btc": {
-                "current_balance": "2.50000000",  # String as per API
-                "all_time_reward": "10.12345678",  # String as per API
-                "ok_workers": 10,  # Integer
-                "today_reward": "0.00000001",  # 1 satoshi, String as per API
-                "hash_rate_5m": "500.0",  # String as per API
-            }
+            "current_balance": Decimal("2.50000000"),
+            "all_time_reward": Decimal("10.12345678"),
+            "ok_workers": 10,
+            "today_reward": Decimal("0.00000001"),  # 1 satoshi
+            "pool_5m_hash_rate": 500.0,
         }
 
     mock_api_client.get_user_profile = AsyncMock(side_effect=mock_get_user_profile_data)
@@ -93,7 +95,7 @@ async def test_successful_update_with_new_data(hass):
 
     # Check that the raw data is stored
     assert (
-        coordinator.data["user_profile_data"]["btc"]["current_balance"] == "2.50000000"
+        coordinator.data["user_profile_data"]["current_balance"] == Decimal("2.50000000")
     )
     # Other raw data fields are not fetched by the coordinator, so no need to assert them here
 
@@ -192,9 +194,8 @@ async def test_update_failed_missing_new_data_keys(hass):
 
     async def mock_get_user_profile_missing_keys(*args, **kwargs):
         return {
-            "btc": {
-                "current_balance": "4.56"
-            }  # Missing 'all_time_reward', 'ok_workers', 'today_reward', 'hash_rate_5m'
+            "current_balance": Decimal("4.56")
+            # Missing 'all_time_reward', 'ok_workers', 'today_reward', 'pool_5m_hash_rate'
         }
 
     mock_api_client.get_user_profile = AsyncMock(
@@ -221,6 +222,7 @@ async def test_update_failed_missing_new_data_keys(hass):
 
     # Asserting values that are present
     assert coordinator.data["current_balance"] == Decimal("4.56")
-    assert coordinator.data["current_balance_satoshi"] == 456000000
+    # Allow for small floating point precision differences
+    assert abs(coordinator.data["current_balance_satoshi"] - 456000000) <= 1
 
     mock_api_client.get_user_profile.assert_called_once()

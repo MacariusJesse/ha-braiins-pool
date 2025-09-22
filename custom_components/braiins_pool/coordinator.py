@@ -3,6 +3,7 @@
 import aiohttp
 import asyncio
 from datetime import timedelta, datetime, timezone
+from decimal import Decimal
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -45,24 +46,25 @@ class BraiinsDataUpdateCoordinator(DataUpdateCoordinator[dict]):
 
         try:
             user_profile_data = await self.api_client.get_user_profile()
-            processed_data["user_profile_data"] = user_profile_data  # Store raw data
+            processed_data["user_profile_data"] = user_profile_data  # Store processed data
 
+            # The get_user_profile method already returns processed data with these keys
             processed_data["current_balance"] = user_profile_data.get(
-                "current_balance", 0.0
+                "current_balance", Decimal("0.0")
             )
-            processed_data["today_reward"] = user_profile_data.get("today_reward", 0.0)
+            processed_data["today_reward"] = user_profile_data.get("today_reward", Decimal("0.0"))
             processed_data["all_time_reward"] = user_profile_data.get(
-                "all_time_reward", 0.0
+                "all_time_reward", Decimal("0.0")
             )
             processed_data["ok_workers"] = user_profile_data.get("ok_workers", 0)
             processed_data["current_balance_satoshi"] = int(
-                processed_data["current_balance"] * SATOSHIS_PER_BTC
+                float(processed_data["current_balance"]) * SATOSHIS_PER_BTC
             )
             processed_data["today_reward_satoshi"] = int(
-                processed_data["today_reward"] * SATOSHIS_PER_BTC
+                float(processed_data["today_reward"]) * SATOSHIS_PER_BTC
             )
             processed_data["all_time_reward_satoshi"] = int(
-                processed_data["all_time_reward"] * SATOSHIS_PER_BTC
+                float(processed_data["all_time_reward"]) * SATOSHIS_PER_BTC
             )
             processed_data["pool_5m_hash_rate"] = user_profile_data.get(
                 "pool_5m_hash_rate", 0.0
@@ -74,9 +76,9 @@ class BraiinsDataUpdateCoordinator(DataUpdateCoordinator[dict]):
                 "Error fetching or processing data from Braiins Pool API: %s", err
             )
             # Set default values and continue
-            processed_data["current_balance"] = 0.0
-            processed_data["today_reward"] = 0.0
-            processed_data["all_time_reward"] = 0.0
+            processed_data["current_balance"] = Decimal("0.0")
+            processed_data["today_reward"] = Decimal("0.0")
+            processed_data["all_time_reward"] = Decimal("0.0")
             processed_data["ok_workers"] = 0
             processed_data["current_balance_satoshi"] = 0
             processed_data["today_reward_satoshi"] = 0
